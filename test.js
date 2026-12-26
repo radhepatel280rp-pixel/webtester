@@ -1,11 +1,12 @@
 const fs = require("fs");
 const path = require("path");
 
-const rounds = 20;               // Times to test each URL per cycle
-const delayMs = 500;             // Pause between requests (ms)
-const cycleDelayMs = 500;        // Pause between full cycles (ms)
-const timeoutMs = 3000;          // Request timeout (ms)
-const maxRuntimeMinutes = 330;   // Exit cleanly at 5.5 hours (before GitHub's 6h hard kill); set to 0 for infinite
+const rounds = 5;                // Lowered from 20 to avoid triggering rate limits
+const delayMs = 1000;            // Raised to 3 seconds between requests
+const cycleDelayMs = 4000;      // 10-second pause between full cycles
+const timeoutMs = 1000;          // 5-second timeout
+const rateLimitPauseMs = 5000;  // Pause 30 seconds if HTTP 429 occurs
+const maxRuntimeMinutes = 330;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,13 +30,24 @@ async function timeOnce(url) {
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const target = `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`;
-    const res = await fetch(target, {
+    // Removed ?t=Date.now() so CDNs don't flag this as a cache-busting attack
+    const res = await fetch(url, {
       cache: "no-store",
       signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
     });
     clearTimeout(timeoutId);
     const elapsed = performance.now() - start;
+
+    if (res.status === 429) {
+      const retryAfter = res.headers.get("retry-after");
+      const waitMs = retryAfter ? parseInt(retryAfter, 10) * 1000 : rateLimitPauseMs;
+      return { ok: false, ms: elapsed, reason: "HTTP 429 (Rate Limited)", retryMs: waitMs };
+    }
 
     if (!res.ok) {
       return { ok: false, ms: elapsed, reason: `HTTP ${res.status}` };
@@ -69,7 +81,6 @@ async function timeOnce(url) {
     console.log(`\n=== Cycle ${cycle} ===`);
 
     for (const url of urls) {
-      // Stop cleanly if approaching GitHub Actions' 6-hour limit
       if (maxRuntimeMs > 0 && Date.now() - startTime >= maxRuntimeMs) {
         console.log(`\nReached ${maxRuntimeMinutes} minute runtime limit. Stopping cleanly.`);
         process.exit(0);
@@ -93,6 +104,13 @@ async function timeOnce(url) {
           console.log(
             `  Run ${i}: FAILED (${result.reason}) after ${result.ms.toFixed(0)} ms`
           );
+
+          // Back off immediately if the server sends HTTP 429
+          if (result.retryMs) {
+            console.log(`  Rate limited! Cooling down for ${result.retryMs / 1000}s...`);
+            await sleep(result.retryMs);
+            break; // Skip remaining rounds for this URL in the current cycle
+          }
         }
         await sleep(delayMs);
       }
