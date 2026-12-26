@@ -1,18 +1,15 @@
-name: Website test
-
+name: site-test
 on:
-  workflow_dispatch:       # manual "Run workflow" button
-
-permissions:
-  contents: read
-
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 jobs:
-  test:
+  run:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
       - run: node test.js
