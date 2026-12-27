@@ -7,8 +7,8 @@ const urls = fs.readFileSync(path.join(__dirname, "urls.txt"), "utf8")
   .filter(line => line && !line.startsWith("#"));
 
 const rounds = 10;
-const delayMs = 500;
-const cycleDelayMs = 500;
+const delayMs = 1000;
+const cycleDelayMs = 1000;
 const maxCycles = 20;
 const timeoutMs = 1000;
 
