@@ -12,17 +12,17 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Run 1 hour, rest 1 hour
+      - name: Run 3 hours, rest 1 hour
         run: |
           now=$(date +%s)
-          # 2-hour cycle (7200s): first 1 hour (3600s) is active
-          end=$(( now - now % 7200 + 3600 ))
+          # 4-hour cycle (14400s): first 3 hours (10800s) are active
+          end=$(( now - now % 14400 + 10800 ))
           if [ "$now" -ge "$end" ]; then
             echo "Break time, nothing to do"
             exit 0
