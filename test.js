@@ -9,7 +9,7 @@ const urls = fs.readFileSync(path.join(__dirname, "urls.txt"), "utf8")
 const rounds = 10;
 const delayMs = 1000;
 const cycleDelayMs = 1000;
-const maxCycles = 20;
+const maxCycles = Infinity;
 const timeoutMs = 1000;
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
